@@ -25,11 +25,13 @@ func relayADBFiltered(client net.Conn, clientBuf *bufio.Reader, upstream net.Con
 	_ = client.SetDeadline(deadline)
 	_ = upstream.SetDeadline(deadline)
 
+	// Read the request before any refusal: closing with it unread resets the
+	// connection, and the client can fail while it is still writing.
+	req, err := ADBReadRequest(clientBuf)
 	if !ValidADBSerial(serial) {
 		_ = ADBWriteFail(client, "artex-adb: ARTEX_ADB_SERIAL is not configured for this task")
 		return 0, true
 	}
-	req, err := ADBReadRequest(clientBuf)
 	if err != nil {
 		return 0, false
 	}

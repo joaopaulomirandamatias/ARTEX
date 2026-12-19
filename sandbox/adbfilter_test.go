@@ -336,6 +336,34 @@ func TestADBFilterDeniesForwardAndHostWithoutSerial(t *testing.T) {
 	}
 }
 
+// net.Pipe has no buffer, so the client can only finish writing its request if
+// the filter reads it.
+func TestADBFilterReadsRequestBeforeMissingSerialRefusal(t *testing.T) {
+	client, serverSide := net.Pipe()
+	up, upPeer := net.Pipe()
+	t.Cleanup(func() {
+		for _, c := range []net.Conn{client, serverSide, up, upPeer} {
+			_ = c.Close()
+		}
+	})
+	refused := make(chan bool, 1)
+	go func() {
+		_, r := relayADBFiltered(serverSide, bufio.NewReader(serverSide), up, "")
+		refused <- r
+	}()
+	_ = client.SetDeadline(time.Now().Add(2 * time.Second))
+	sendADB(t, client, "host:version")
+	if st := readStatus(t, client); st != "FAIL" {
+		t.Fatalf("missing serial status = %q", st)
+	}
+	if msg := readFail(t, client); !strings.Contains(msg, "ARTEX_ADB_SERIAL") {
+		t.Fatalf("missing serial message = %q", msg)
+	}
+	if !<-refused {
+		t.Fatal("missing serial returned refused=false")
+	}
+}
+
 func TestADBFilterAllowsDeviceTCPForwardService(t *testing.T) {
 	_, client, br := newFilterPair(t, "dev-1")
 	sendADB(t, client, "host:tport:serial:dev-1")
