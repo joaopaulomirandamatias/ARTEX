@@ -400,7 +400,7 @@ func intentSeeksCapability(in *db.Node, r capRef, host string) bool {
 		}
 	}
 	text := strings.ToLower(p.Summary)
-	if h := extractFirstHost(text); host != "" && h != "" && !strings.Contains(text, host) {
+	if h := extractFirstHost(text); host != "" && h != "" && !db.MentionsHost(text, host) {
 		return false
 	}
 	spaced := func(s string) string {
@@ -575,7 +575,7 @@ func perceiveUnlockedChains(facts, findings, openIntents []*db.Node, creds []map
 	}
 	isAlreadyOpen := func(host string, keywords ...string) bool {
 		for _, txt := range openTexts {
-			if host != "" && host != "*" && !strings.Contains(txt, host) {
+			if host != "" && host != "*" && !db.MentionsHost(txt, host) {
 				continue
 			}
 			for _, kw := range keywords {
